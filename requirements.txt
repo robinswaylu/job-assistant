@@ -1,0 +1,8 @@
+flask
+flask-cors
+gunicorn
+pdfplumber
+python-docx
+python-jobspy
+anthropic
+openai

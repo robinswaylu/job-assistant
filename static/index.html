@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Job Application Assistant</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #22263a;
+      --border: #2e3248;
+      --accent: #6c63ff;
+      --accent2: #4ade80;
+      --danger: #f87171;
+      --warning: #fbbf24;
+      --text: #e2e8f0;
+      --muted: #8892a4;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    /* Layout */
+    .app { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
+    .sidebar { background: var(--surface); border-right: 1px solid var(--border); padding: 24px 16px; display: flex; flex-direction: column; gap: 8px; }
+    .main { padding: 32px; overflow-y: auto; }
+
+    /* Sidebar */
+    .logo { font-size: 18px; font-weight: 700; color: var(--accent); padding: 0 8px 20px; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+    .logo span { color: var(--text); }
+    .nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; cursor: pointer; color: var(--muted); font-size: 14px; transition: all .15s; }
+    .nav-item:hover, .nav-item.active { background: var(--surface2); color: var(--text); }
+    .nav-item.active { color: var(--accent); }
+    .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+
+    /* Resume card in sidebar */
+    .resume-card { margin-top: auto; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; font-size: 13px; }
+    .resume-card .label { color: var(--muted); margin-bottom: 6px; }
+    .resume-card .name { font-weight: 600; color: var(--text); margin-bottom: 4px; }
+    .resume-card .email { color: var(--muted); font-size: 12px; }
+    .resume-card .skills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+    .skill-tag { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 2px 7px; font-size: 11px; color: var(--muted); }
+
+    /* Tabs / pages */
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* Cards */
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; margin-bottom: 20px; }
+    .card-title { font-size: 16px; font-weight: 600; margin-bottom: 16px; }
+
+    /* Upload area */
+    .upload-zone { border: 2px dashed var(--border); border-radius: var(--radius); padding: 40px; text-align: center; cursor: pointer; transition: all .2s; position: relative; }
+    .upload-zone:hover, .upload-zone.drag { border-color: var(--accent); background: rgba(108,99,255,.06); }
+    .upload-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    .upload-icon { font-size: 40px; margin-bottom: 12px; }
+    .upload-text { color: var(--muted); font-size: 14px; }
+    .upload-text strong { color: var(--accent); }
+
+    /* Resume parsed result */
+    .parsed-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+    .parsed-field label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
+    .parsed-field span { font-size: 14px; }
+    .skills-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .skill-badge { background: rgba(108,99,255,.15); color: var(--accent); border-radius: 20px; padding: 3px 10px; font-size: 12px; }
+
+    /* Buttons */
+    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px; border-radius: 8px; border: none; font-size: 14px; font-weight: 500; cursor: pointer; transition: all .15s; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: #5a52e0; }
+    .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+    .btn-secondary:hover { background: var(--border); }
+    .btn-danger { background: rgba(248,113,113,.15); color: var(--danger); border: 1px solid rgba(248,113,113,.3); }
+    .btn-sm { padding: 5px 12px; font-size: 12px; }
+    .btn-success { background: rgba(74,222,128,.15); color: var(--accent2); border: 1px solid rgba(74,222,128,.3); }
+
+    /* Search bar */
+    .search-row { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+    .input-group { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 150px; }
+    .input-group label { font-size: 12px; color: var(--muted); }
+    input[type=text], select, textarea {
+      background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+      color: var(--text); padding: 9px 12px; font-size: 14px; outline: none; width: 100%;
+    }
+    input[type=text]:focus, select:focus, textarea:focus { border-color: var(--accent); }
+    select option { background: var(--surface2); }
+    textarea { resize: vertical; min-height: 80px; }
+
+    /* Job table */
+    .jobs-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    .jobs-count { font-size: 13px; color: var(--muted); }
+    .job-list { display: flex; flex-direction: column; gap: 12px; }
+    .job-card { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; display: grid; grid-template-columns: 1fr auto; gap: 12px; }
+    .job-card:hover { border-color: var(--accent); }
+    .job-title { font-weight: 600; font-size: 15px; margin-bottom: 4px; }
+    .job-company { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+    .job-meta { display: flex; gap: 12px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+    .job-actions { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
+    .score-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+    .score-high { background: rgba(74,222,128,.15); color: var(--accent2); }
+    .score-med { background: rgba(251,191,36,.15); color: var(--warning); }
+    .score-low { background: rgba(248,113,113,.15); color: var(--danger); }
+    .status-pill { padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 500; }
+    .status-saved { background: rgba(108,99,255,.15); color: var(--accent); }
+    .status-applied { background: rgba(74,222,128,.15); color: var(--accent2); }
+    .status-interview { background: rgba(251,191,36,.15); color: var(--warning); }
+    .status-rejected { background: rgba(248,113,113,.15); color: var(--danger); }
+
+    /* Add job form */
+    .add-job-form { display: none; }
+    .add-job-form.open { display: block; }
+
+    /* Cover letter */
+    .cl-output { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; white-space: pre-wrap; font-size: 14px; line-height: 1.7; color: var(--text); margin-top: 16px; min-height: 200px; }
+
+    /* Stats */
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .stat-card { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; text-align: center; }
+    .stat-number { font-size: 32px; font-weight: 700; color: var(--accent); }
+    .stat-label { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    /* Scraper */
+    .scrape-log { background: #0d1117; border: 1px solid var(--border); border-radius: 8px; padding: 16px; font-family: monospace; font-size: 13px; color: #58d68d; height: 200px; overflow-y: auto; margin-top: 16px; }
+    .log-line { margin-bottom: 4px; }
+    .log-line.info { color: #58d68d; }
+    .log-line.warn { color: var(--warning); }
+    .log-line.err { color: var(--danger); }
+
+    /* Platform checkboxes */
+    .platform-check { display:flex; align-items:center; gap:6px; font-size:13px; cursor:pointer; padding:5px 10px; border:1px solid var(--border); border-radius:8px; background:var(--surface2); user-select:none; }
+    .platform-check input { accent-color:var(--accent); width:14px; height:14px; }
+    .platform-check:has(input:checked) { border-color:var(--accent); background:rgba(108,99,255,.1); }
+    .plat-tag { font-size:10px; padding:1px 6px; border-radius:10px; font-weight:600; }
+    .plat-tag.safe { background:rgba(74,222,128,.15); color:var(--accent2); }
+    .plat-tag.warn { background:rgba(251,191,36,.15); color:var(--warning); }
+    .plat-tag.err  { background:rgba(248,113,113,.15); color:var(--danger); }
+
+    /* Toast */
+    .toast { position: fixed; bottom: 24px; right: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 20px; font-size: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.4); z-index: 999; transform: translateY(80px); opacity: 0; transition: all .3s; }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .toast.success { border-color: var(--accent2); }
+    .toast.error { border-color: var(--danger); }
+
+    /* Empty state */
+    .empty { text-align: center; padding: 60px 20px; color: var(--muted); }
+    .empty .empty-icon { font-size: 48px; margin-bottom: 12px; }
+
+    /* Provider cards */
+    .provider-card { display:flex; align-items:center; gap:12px; padding:14px 16px; border:2px solid var(--border); border-radius:var(--radius); cursor:pointer; background:var(--surface2); transition:all .15s; flex:1; min-width:220px; max-width:320px; }
+    .provider-card:has(input:checked) { border-color:var(--accent); background:rgba(108,99,255,.08); }
+    .provider-card input { display:none; }
+    .provider-icon { font-size:24px; }
+
+    /* Loader */
+    .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Confirm Modal */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.6); backdrop-filter: blur(4px); z-index: 100; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: opacity .2s; }
+    .modal-overlay.open { opacity: 1; pointer-events: all; }
+    .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 28px; max-width: 460px; width: 90%; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+    .modal-title { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+    .modal-body { font-size: 14px; color: var(--muted); line-height: 1.6; margin-bottom: 20px; }
+    .modal-body .warning-box { background: rgba(251,191,36,.08); border: 1px solid rgba(251,191,36,.25); border-radius: 8px; padding: 12px 14px; margin-top: 12px; color: var(--warning); font-size: 13px; }
+    .modal-body .warning-box strong { display: block; margin-bottom: 4px; }
+    .modal-details { background: var(--surface2); border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; font-size: 13px; }
+    .modal-details div { display: flex; justify-content: space-between; padding: 3px 0; }
+    .modal-details span { color: var(--muted); }
+    .modal-details strong { color: var(--text); }
+    .modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+
+    h1 { font-size: 24px; font-weight: 700; margin-bottom: 6px; }
+    .subtitle { color: var(--muted); font-size: 14px; margin-bottom: 28px; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="logo">Job<span>Assist</span></div>
+    <div class="nav-item active" onclick="showPage('dashboard')">
+      <span class="nav-icon">📊</span> Dashboard
+    </div>
+    <div class="nav-item" onclick="showPage('resume')">
+      <span class="nav-icon">📄</span> My Resume
+    </div>
+    <div class="nav-item" onclick="showPage('scraper')">
+      <span class="nav-icon">🔍</span> Job Scraper
+    </div>
+    <div class="nav-item" onclick="showPage('jobs')">
+      <span class="nav-icon">💼</span> Job Tracker
+    </div>
+    <div class="nav-item" onclick="showPage('coverletter')">
+      <span class="nav-icon">✉️</span> Cover Letter
+    </div>
+    <div class="nav-item" onclick="showPage('tailorresume')">
+      <span class="nav-icon">📝</span> Tailor Resume
+    </div>
+    <div class="nav-item" onclick="showPage('settings')">
+      <span class="nav-icon">⚙️</span> Settings
+    </div>
+
+    <div class="resume-card" id="sidebarResume" style="display:none">
+      <div class="label">Resume loaded</div>
+      <div class="name" id="sidebarName">—</div>
+      <div class="email" id="sidebarEmail"></div>
+      <div class="skills" id="sidebarSkills"></div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+
+    <!-- Dashboard -->
+    <div class="page active" id="page-dashboard">
+      <h1>Dashboard</h1>
+      <p class="subtitle">Your job search at a glance</p>
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-number" id="statTotal">0</div><div class="stat-label">Total Jobs</div></div>
+        <div class="stat-card"><div class="stat-number" id="statSaved">0</div><div class="stat-label">Saved</div></div>
+        <div class="stat-card"><div class="stat-number" id="statApplied">0</div><div class="stat-label">Applied</div></div>
+        <div class="stat-card"><div class="stat-number" id="statInterview">0</div><div class="stat-label">Interviews</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Quick Actions</div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap">
+          <button class="btn btn-primary" onclick="showPage('resume')">📄 Upload Resume</button>
+          <button class="btn btn-secondary" onclick="showPage('scraper')">🔍 Scrape Jobs</button>
+          <button class="btn btn-secondary" onclick="showPage('jobs')">➕ Add Job Manually</button>
+          <button class="btn btn-secondary" onclick="showPage('coverletter')">✉️ Generate Cover Letter</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Recent Jobs</div>
+        <div id="recentJobs"><div class="empty"><div class="empty-icon">💼</div>No jobs yet. Start by scraping or adding one manually.</div></div>
+      </div>
+    </div>
+
+    <!-- Resume -->
+    <div class="page" id="page-resume">
+      <h1>My Resume</h1>
+      <p class="subtitle">Upload your resume to power cover letter generation and job matching</p>
+
+      <div class="card">
+        <div class="card-title">Upload Resume</div>
+        <div class="upload-zone" id="uploadZone">
+          <input type="file" id="resumeFile" accept=".pdf,.docx" onchange="handleResumeUpload(event)" />
+          <div class="upload-icon">📎</div>
+          <div class="upload-text">
+            <strong>Click to upload</strong> or drag & drop<br>
+            PDF or DOCX — max 10 MB
+          </div>
+        </div>
+        <div id="uploadStatus" style="margin-top:12px;font-size:14px;color:var(--muted)"></div>
+      </div>
+
+      <div class="card" id="resumeResult" style="display:none">
+        <div class="card-title">✅ Resume Parsed Successfully</div>
+        <div class="parsed-grid">
+          <div class="parsed-field"><label>Name</label><span id="rName">—</span></div>
+          <div class="parsed-field"><label>Email</label><span id="rEmail">—</span></div>
+          <div class="parsed-field"><label>Phone</label><span id="rPhone">—</span></div>
+          <div class="parsed-field"><label>LinkedIn</label><span id="rLinkedin">—</span></div>
+        </div>
+        <div style="margin-top:16px">
+          <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Detected Skills</div>
+          <div class="skills-list" id="rSkills"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scraper -->
+    <div class="page" id="page-scraper">
+      <h1>Job Scraper</h1>
+      <p class="subtitle">Search LinkedIn and collect job listings automatically</p>
+
+      <div class="card">
+        <div class="card-title">Search Criteria</div>
+        <div class="search-row">
+          <div class="input-group">
+            <label>Job Title</label>
+            <input type="text" id="scrapeTitle" placeholder="e.g. Financial Analyst" />
+          </div>
+          <div class="input-group">
+            <label>Location</label>
+            <input type="text" id="scrapeLocation" placeholder="e.g. New York, NY or Remote" />
+          </div>
+          <div class="input-group" style="max-width:160px">
+            <label>Max Results</label>
+            <select id="scrapeMax">
+              <option>10</option><option selected>25</option>
+            </select>
+          </div>
+          <div class="input-group" style="max-width:180px">
+            <label>Date Posted</label>
+            <select id="scrapeDate">
+              <option value="24">Past 24 hours</option>
+              <option value="72" selected>Past 3 days</option>
+              <option value="168">Past week</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="search-row" style="margin-top:4px">
+          <div class="input-group">
+            <label>Job Platforms</label>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:4px" id="platformChecks">
+              <label class="platform-check"><input type="checkbox" value="indeed" checked> Indeed <span class="plat-tag safe">✓ recommended</span></label>
+              <label class="platform-check"><input type="checkbox" value="linkedin" checked> LinkedIn <span class="plat-tag warn">rate limited</span></label>
+              <label class="platform-check"><input type="checkbox" value="zip_recruiter"> ZipRecruiter <span class="plat-tag warn">US only</span></label>
+              <label class="platform-check"><input type="checkbox" value="google"> Google Jobs <span class="plat-tag safe">auto query</span></label>
+              <label class="platform-check" title="Glassdoor requires an active login session to return results" style="opacity:.5;cursor:not-allowed">
+                <input type="checkbox" value="glassdoor" disabled> Glassdoor <span class="plat-tag err">needs login</span>
+              </label>
+            </div>
+            <div style="font-size:11px;color:var(--muted);margin-top:8px">
+              💡 Google Jobs query is built automatically from your title, location &amp; date. Glassdoor requires a login session — not supported yet.
+            </div>
+          </div>
+          <div class="input-group" style="max-width:200px;align-self:flex-start">
+            <label>Easy Apply</label>
+            <select id="scrapeEasyApply" style="margin-top:4px">
+              <option value="">All jobs</option>
+              <option value="true" selected>Easy Apply only</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="margin-top:16px;display:flex;gap:12px;align-items:center">
+          <button class="btn btn-primary" onclick="startScrape()" id="scrapeBtn">
+            🔍 Start Scraping
+          </button>
+          <span style="font-size:12px;color:var(--muted)">Indeed is most reliable · LinkedIn may rate-limit after ~10 pages</span>
+        </div>
+        <div class="scrape-log" id="scrapeLog" style="display:none"></div>
+      </div>
+    </div>
+
+    <!-- Job Tracker -->
+    <div class="page" id="page-jobs">
+      <h1>Job Tracker</h1>
+      <p class="subtitle">Manage and track all your job applications</p>
+
+      <div class="card">
+        <div style="display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap">
+          <button class="btn btn-primary" onclick="toggleAddForm()">➕ Add Job Manually</button>
+          <input type="text" id="jobSearch" placeholder="🔍 Filter jobs..." style="max-width:260px" oninput="renderJobs()" />
+        </div>
+
+        <div class="add-job-form" id="addJobForm" style="margin-top:16px">
+          <div class="search-row">
+            <div class="input-group">
+              <label>Job Title *</label>
+              <input type="text" id="newTitle" placeholder="Software Engineer" />
+            </div>
+            <div class="input-group">
+              <label>Company *</label>
+              <input type="text" id="newCompany" placeholder="Acme Inc." />
+            </div>
+            <div class="input-group">
+              <label>Location</label>
+              <input type="text" id="newLocation" placeholder="Remote" />
+            </div>
+          </div>
+          <div class="search-row">
+            <div class="input-group">
+              <label>Job URL</label>
+              <input type="text" id="newUrl" placeholder="https://linkedin.com/jobs/..." />
+            </div>
+            <div class="input-group">
+              <label>Salary</label>
+              <input type="text" id="newSalary" placeholder="$120k–$150k" />
+            </div>
+          </div>
+          <div class="input-group" style="margin-bottom:12px">
+            <label>Job Description (paste for matching)</label>
+            <textarea id="newDesc" placeholder="Paste the full job description here..."></textarea>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-primary" onclick="addJobManually()">Save Job</button>
+            <button class="btn btn-secondary" onclick="toggleAddForm()">Cancel</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="jobs-header">
+        <div style="display:flex;align-items:center;gap:12px">
+          <div class="jobs-count" id="jobsCount">0 jobs</div>
+          <button class="btn btn-danger btn-sm" onclick="clearAllJobs()">🗑 Clear All</button>
+        </div>
+        <select id="statusFilter" onchange="renderJobs()" style="width:auto;padding:6px 12px">
+          <option value="">All statuses</option>
+          <option value="saved">Saved</option>
+          <option value="applied">Applied</option>
+          <option value="interview">Interview</option>
+          <option value="rejected">Rejected</option>
+        </select>
+      </div>
+      <div class="job-list" id="jobList"></div>
+    </div>
+
+    <!-- Cover Letter -->
+    <div class="page" id="page-coverletter">
+      <h1>Cover Letter Generator</h1>
+      <p class="subtitle">Generate a tailored cover letter for any job</p>
+
+      <div class="card">
+        <div class="card-title">Job Details</div>
+        <div class="search-row">
+          <div class="input-group">
+            <label>Job Title</label>
+            <input type="text" id="clTitle" placeholder="Software Engineer" />
+          </div>
+          <div class="input-group">
+            <label>Company</label>
+            <input type="text" id="clCompany" placeholder="Acme Inc." />
+          </div>
+        </div>
+        <div class="input-group" style="margin-bottom:16px">
+          <label>Job Description (optional but improves quality)</label>
+          <textarea id="clDesc" placeholder="Paste the job description here..."></textarea>
+        </div>
+        <button class="btn btn-primary" onclick="generateCoverLetter()" id="clBtn">✉️ Generate Cover Letter</button>
+
+        <div id="clResult" style="display:none">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:20px;margin-bottom:8px">
+            <div style="font-weight:600">Generated Cover Letter</div>
+            <button class="btn btn-secondary btn-sm" onclick="copyCoverLetter()">📋 Copy</button>
+          </div>
+          <div class="cl-output" id="clOutput"></div>
+        </div>
+      </div>
+
+      <!-- From saved job -->
+      <div class="card">
+        <div class="card-title">Generate from Saved Job</div>
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+          <select id="clJobSelect" style="flex:1">
+            <option value="">Select a saved job...</option>
+          </select>
+          <button class="btn btn-secondary" onclick="generateFromSaved()">Generate</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tailor Resume -->
+    <div class="page" id="page-tailorresume">
+      <h1>Tailor Resume</h1>
+      <p class="subtitle">Generate a job-specific version of your resume optimized for the role</p>
+
+      <div class="card">
+        <div class="card-title">Job Details</div>
+        <div class="search-row">
+          <div class="input-group">
+            <label>Job Title</label>
+            <input type="text" id="trTitle" placeholder="Software Engineer" />
+          </div>
+          <div class="input-group">
+            <label>Company</label>
+            <input type="text" id="trCompany" placeholder="Acme Inc." />
+          </div>
+        </div>
+        <div class="input-group" style="margin-bottom:16px">
+          <label>Job Description <span style="color:var(--accent)">(paste for best results)</span></label>
+          <textarea id="trDesc" rows="6" placeholder="Paste the full job description here — the more detail, the better the tailoring..."></textarea>
+        </div>
+        <button class="btn btn-primary" onclick="generateTailorResume()" id="trBtn">📝 Tailor My Resume</button>
+
+        <div id="trResult" style="display:none">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:20px;margin-bottom:8px">
+            <div style="font-weight:600" id="trResultLabel">Tailored Resume</div>
+            <button class="btn btn-secondary btn-sm" onclick="copyTailoredResume()">📋 Copy</button>
+          </div>
+          <div class="cl-output" id="trOutput"></div>
+        </div>
+      </div>
+
+      <!-- From saved job -->
+      <div class="card">
+        <div class="card-title">Generate from Saved Job</div>
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+          <select id="trJobSelect" style="flex:1">
+            <option value="">Select a saved job...</option>
+          </select>
+          <button class="btn btn-secondary" onclick="generateTRFromSaved()">Generate</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings -->
+    <div class="page" id="page-settings">
+      <h1>Settings</h1>
+      <p class="subtitle">Configure your AI provider for cover letter generation</p>
+
+      <div class="card">
+        <div class="card-title">🤖 AI Provider</div>
+        <div style="display:flex;flex-direction:column;gap:16px">
+
+          <div style="display:flex;gap:12px;flex-wrap:wrap">
+            <label class="provider-card" id="providerAnthropic">
+              <input type="radio" name="provider" value="anthropic" onchange="selectProvider('anthropic')" />
+              <div class="provider-icon">🟠</div>
+              <div>
+                <div style="font-weight:600;font-size:14px">Anthropic (Claude)</div>
+                <div style="font-size:12px;color:var(--muted)">claude-haiku · ~$0.01/letter · get key at console.anthropic.com</div>
+              </div>
+            </label>
+            <label class="provider-card" id="providerOpenai">
+              <input type="radio" name="provider" value="openai" onchange="selectProvider('openai')" />
+              <div class="provider-icon">🟢</div>
+              <div>
+                <div style="font-weight:600;font-size:14px">OpenAI (GPT-4o mini)</div>
+                <div style="font-size:12px;color:var(--muted)">gpt-4o-mini · ~$0.01/letter · get key at platform.openai.com</div>
+              </div>
+            </label>
+          </div>
+
+          <div class="input-group" style="max-width:500px">
+            <label>API Key</label>
+            <div style="display:flex;gap:8px;margin-top:4px">
+              <input type="password" id="apiKeyInput" placeholder="Paste your API key here..." style="flex:1" />
+              <button class="btn btn-primary" onclick="saveSettings()">Save</button>
+              <button class="btn btn-danger btn-sm" onclick="clearKey()" title="Remove saved key">✕</button>
+            </div>
+            <div id="keyStatus" style="font-size:12px;margin-top:8px;color:var(--muted)">No key saved yet</div>
+          </div>
+
+          <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:14px;font-size:13px;color:var(--muted);max-width:500px">
+            <strong style="color:var(--text);display:block;margin-bottom:6px">How to get an API key:</strong>
+            <div style="margin-bottom:4px">🟠 <strong>Anthropic:</strong> <a href="https://console.anthropic.com" target="_blank" style="color:var(--accent)">console.anthropic.com</a> → API Keys → Create Key</div>
+            <div>🟢 <strong>OpenAI:</strong> <a href="https://platform.openai.com/api-keys" target="_blank" style="color:var(--accent)">platform.openai.com/api-keys</a> → Create new secret key</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📋 How Cover Letter Generation Works</div>
+        <div style="font-size:14px;color:var(--muted);line-height:1.7">
+          Once you add an API key, the cover letter generator sends your <strong style="color:var(--text)">full resume text</strong> + the <strong style="color:var(--text)">job description</strong> to the AI and asks it to write a tailored letter that matches your experience to the specific role requirements. Without a key, it falls back to a basic template.
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Scrape Confirmation Modal -->
+<div class="modal-overlay" id="scrapeModal">
+  <div class="modal">
+    <div class="modal-title">⚠️ Confirm Job Scrape</div>
+    <div class="modal-body">
+      You're about to scrape LinkedIn job listings using your browser session. Please review the details below before proceeding.
+      <div class="warning-box">
+        <strong>Heads up before you proceed:</strong>
+        LinkedIn's Terms of Service prohibit automated scraping. To protect your account, the scraper is capped at 25 jobs, runs at human pace (~2s per listing with random delays), and stops automatically once the limit is reached. Avoid running multiple searches back-to-back.
+      </div>
+    </div>
+    <div class="modal-details">
+      <div><span>Job Title</span><strong id="confirmTitle">—</strong></div>
+      <div><span>Location</span><strong id="confirmLocation">—</strong></div>
+      <div><span>Max Results</span><strong id="confirmMax">—</strong></div>
+      <div><span>Filter</span><strong id="confirmEasyApply">—</strong></div>
+      <div><span>Date Posted</span><strong id="confirmDate">—</strong></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="confirmScrape()">Yes, Start Scraping</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+  ? 'http://localhost:5050/api'
+  : '/api';
+let allJobs = [];
+let resume = null;
+
+// ── Navigation ───────────────────────────────────────────────────────────────
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  const navMap = { dashboard:'dash', resume:'resume', scraper:'scraper', jobs:'tracker', coverletter:'cover', settings:'setting' };
+  document.querySelectorAll('.nav-item').forEach(n => {
+    if (n.textContent.toLowerCase().includes(navMap[name] || name)) n.classList.add('active');
+  });
+  if (name === 'settings') loadSettings();
+  if (name === 'jobs' || name === 'dashboard') loadJobs();
+  if (name === 'coverletter') populateJobSelect();
+  if (name === 'tailorresume') populateTRJobSelect();
+}
+
+// ── Toast ────────────────────────────────────────────────────────────────────
+function toast(msg, type = 'success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast ${type} show`;
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ── Resume ───────────────────────────────────────────────────────────────────
+async function handleResumeUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const status = document.getElementById('uploadStatus');
+  status.innerHTML = '<span class="spinner"></span> Parsing resume...';
+
+  const fd = new FormData();
+  fd.append('resume', file);
+  try {
+    const res = await fetch(`${API}/resume/upload`, { method: 'POST', body: fd });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    resume = data.resume;
+    renderResumeResult(resume);
+    updateSidebar(resume);
+    status.innerHTML = '';
+    toast('Resume uploaded & parsed successfully!');
+  } catch (err) {
+    status.textContent = '❌ ' + err.message;
+    toast(err.message, 'error');
+  }
+}
+
+function renderResumeResult(r) {
+  document.getElementById('resumeResult').style.display = 'block';
+  document.getElementById('rName').textContent = r.name || '—';
+  document.getElementById('rEmail').textContent = r.email || '—';
+  document.getElementById('rPhone').textContent = r.phone || '—';
+  document.getElementById('rLinkedin').textContent = r.linkedin || '—';
+  const skillsEl = document.getElementById('rSkills');
+  skillsEl.innerHTML = (r.skills || []).map(s => `<span class="skill-badge">${s}</span>`).join('') || '<span style="color:var(--muted)">None detected</span>';
+}
+
+function updateSidebar(r) {
+  document.getElementById('sidebarResume').style.display = 'block';
+  document.getElementById('sidebarName').textContent = r.name || '—';
+  document.getElementById('sidebarEmail').textContent = r.email || '';
+  document.getElementById('sidebarSkills').innerHTML = (r.skills || []).slice(0, 5).map(s => `<span class="skill-tag">${s}</span>`).join('');
+}
+
+// ── Jobs ─────────────────────────────────────────────────────────────────────
+async function loadJobs() {
+  try {
+    const res = await fetch(`${API}/jobs`);
+    allJobs = await res.json();
+    renderJobs();
+    renderStats();
+    renderRecent();
+    populateJobSelect();
+  } catch {}
+}
+
+function renderJobs() {
+  const q = (document.getElementById('jobSearch')?.value || '').toLowerCase();
+  const sf = document.getElementById('statusFilter')?.value || '';
+  let jobs = allJobs.filter(j => {
+    const match = !q || `${j.title} ${j.company} ${j.location}`.toLowerCase().includes(q);
+    const status = !sf || j.status === sf;
+    return match && status;
+  });
+  const list = document.getElementById('jobList');
+  const count = document.getElementById('jobsCount');
+  if (count) count.textContent = `${jobs.length} job${jobs.length !== 1 ? 's' : ''}`;
+  if (!list) return;
+  if (!jobs.length) {
+    list.innerHTML = '<div class="empty"><div class="empty-icon">💼</div>No jobs found. Add one or run the scraper!</div>';
+    return;
+  }
+  list.innerHTML = jobs.map(j => jobCard(j)).join('');
+}
+
+function jobCard(j) {
+  const score = j.match_score ?? 0;
+  const scoreClass = score >= 70 ? 'score-high' : score >= 40 ? 'score-med' : 'score-low';
+  const statusClass = `status-${j.status || 'saved'}`;
+  return `
+  <div class="job-card" id="job-${j.id}">
+    <div>
+      <div class="job-title">${j.title || 'Untitled'}</div>
+      <div class="job-company">${j.company || '—'} ${j.location ? '· ' + j.location : ''}</div>
+      <div class="job-meta">
+        ${j.salary ? `<span>💰 ${j.salary}</span>` : ''}
+        ${j.added_at ? `<span>📅 ${j.added_at.slice(0,10)}</span>` : ''}
+        ${j.easy_apply ? '<span>⚡ Easy Apply</span>' : ''}
+        ${j.url ? `<a href="${j.url}" target="_blank" style="color:var(--accent)">🔗 View</a>` : ''}
+      </div>
+    </div>
+    <div class="job-actions">
+      <span class="score-badge ${scoreClass}">${score}% match</span>
+      <span class="status-pill ${statusClass}">${j.status || 'saved'}</span>
+      <select class="btn btn-sm btn-secondary" style="padding:4px 8px" onchange="updateStatus('${j.id}', this.value)">
+        <option value="saved" ${j.status==='saved'?'selected':''}>Saved</option>
+        <option value="applied" ${j.status==='applied'?'selected':''}>Applied</option>
+        <option value="interview" ${j.status==='interview'?'selected':''}>Interview</option>
+        <option value="rejected" ${j.status==='rejected'?'selected':''}>Rejected</option>
+      </select>
+      <button class="btn btn-sm btn-success" onclick="genCLFor('${j.id}')">✉️ Cover Letter</button>
+      <button class="btn btn-sm btn-secondary" onclick="genTRFor('${j.id}')" style="border-color:var(--accent);color:var(--accent)">📝 Resume</button>
+      <button class="btn btn-sm btn-danger" onclick="deleteJob('${j.id}')">🗑</button>
+    </div>
+  </div>`;
+}
+
+function renderStats() {
+  document.getElementById('statTotal').textContent = allJobs.length;
+  document.getElementById('statSaved').textContent = allJobs.filter(j => j.status === 'saved').length;
+  document.getElementById('statApplied').textContent = allJobs.filter(j => j.status === 'applied').length;
+  document.getElementById('statInterview').textContent = allJobs.filter(j => j.status === 'interview').length;
+}
+
+function renderRecent() {
+  const el = document.getElementById('recentJobs');
+  if (!el) return;
+  const recent = allJobs.slice(-5).reverse();
+  if (!recent.length) {
+    el.innerHTML = '<div class="empty"><div class="empty-icon">💼</div>No jobs yet.</div>';
+    return;
+  }
+  el.innerHTML = recent.map(j => jobCard(j)).join('');
+}
+
+function toggleAddForm() {
+  const f = document.getElementById('addJobForm');
+  f.classList.toggle('open');
+}
+
+async function addJobManually() {
+  const title = document.getElementById('newTitle').value.trim();
+  const company = document.getElementById('newCompany').value.trim();
+  if (!title || !company) { toast('Title and company are required', 'error'); return; }
+  const job = {
+    title, company,
+    location: document.getElementById('newLocation').value.trim(),
+    url: document.getElementById('newUrl').value.trim(),
+    salary: document.getElementById('newSalary').value.trim(),
+    description: document.getElementById('newDesc').value.trim(),
+    easy_apply: false
+  };
+  const res = await fetch(`${API}/jobs`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(job) });
+  const saved = await res.json();
+  allJobs.push(saved);
+  renderJobs(); renderStats(); renderRecent();
+  document.getElementById('addJobForm').classList.remove('open');
+  ['newTitle','newCompany','newLocation','newUrl','newSalary','newDesc'].forEach(id => document.getElementById(id).value = '');
+  toast('Job saved!');
+}
+
+async function updateStatus(id, status) {
+  await fetch(`${API}/jobs/${id}`, { method: 'PATCH', headers: {'Content-Type':'application/json'}, body: JSON.stringify({status}) });
+  const job = allJobs.find(j => j.id === id);
+  if (job) job.status = status;
+  renderJobs(); renderStats();
+  toast('Status updated');
+}
+
+async function deleteJob(id) {
+  await fetch(`${API}/jobs/${id}`, { method: 'DELETE' });
+  allJobs = allJobs.filter(j => j.id !== id);
+  renderJobs(); renderStats(); renderRecent();
+  toast('Job removed');
+}
+
+// ── Scraper ──────────────────────────────────────────────────────────────────
+function log(msg, type = 'info') {
+  const el = document.getElementById('scrapeLog');
+  el.style.display = 'block';
+  const line = document.createElement('div');
+  line.className = `log-line ${type}`;
+  line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+  el.appendChild(line);
+  el.scrollTop = el.scrollHeight;
+}
+
+const DATE_LABELS = { '': 'Any time', '24': 'Past 24 hours', '72': 'Past 3 days', '168': 'Past week' };
+
+function getSelectedPlatforms() {
+  return [...document.querySelectorAll('#platformChecks input[type=checkbox]:checked')]
+    .map(cb => cb.value);
+}
+
+function startScrape() {
+  const title     = document.getElementById('scrapeTitle').value.trim();
+  const location  = document.getElementById('scrapeLocation').value.trim();
+  const platforms = getSelectedPlatforms();
+  if (!title) { toast('Enter a job title to search', 'error'); return; }
+  if (!platforms.length) { toast('Select at least one platform', 'error'); return; }
+
+  document.getElementById('confirmTitle').textContent    = title;
+  document.getElementById('confirmLocation').textContent = location || 'United States';
+  document.getElementById('confirmMax').textContent      = document.getElementById('scrapeMax').value + ' jobs';
+  document.getElementById('confirmEasyApply').textContent = document.getElementById('scrapeEasyApply').value === 'true' ? 'Easy Apply only' : 'All jobs';
+  document.getElementById('confirmDate').textContent     = DATE_LABELS[document.getElementById('scrapeDate').value] || 'Past 3 days';
+
+  document.getElementById('scrapeModal').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('scrapeModal').classList.remove('open');
+}
+
+let activeEventSource = null;
+
+function confirmScrape() {
+  closeModal();
+
+  const title      = document.getElementById('scrapeTitle').value.trim();
+  const location   = document.getElementById('scrapeLocation').value.trim();
+  const max        = document.getElementById('scrapeMax').value;
+  const hoursOld   = document.getElementById('scrapeDate').value || '72';
+  const easyApply  = document.getElementById('scrapeEasyApply').value;
+  const platforms  = getSelectedPlatforms().join(',');
+
+  document.getElementById('scrapeLog').innerHTML = '';
+  log('🚀 Starting real scrape via JobSpy...');
+  log(`📋 Platforms: ${platforms} | Easy Apply: ${easyApply === 'true' ? 'Yes' : 'No'}`);
+
+  const btn = document.getElementById('scrapeBtn');
+  btn.innerHTML = '<span class="spinner"></span> Scraping...';
+  btn.disabled = true;
+
+  if (activeEventSource) { activeEventSource.close(); }
+
+  const params = new URLSearchParams({ title, location, max, hours_old: hoursOld, easy_apply: easyApply, platforms });
+  const es = new EventSource(`${API}/scrape?${params}`);
+  activeEventSource = es;
+
+  es.onmessage = (e) => {
+    try {
+      const { type, message } = JSON.parse(e.data);
+      if (type === 'done') {
+        log(message, 'info');
+        toast('Scrape complete! Check Job Tracker.');
+        btn.innerHTML = '🔍 Start Scraping';
+        btn.disabled = false;
+        es.close();
+        loadJobs();
+      } else if (type === 'error') {
+        log(message, 'err');
+        btn.innerHTML = '🔍 Start Scraping';
+        btn.disabled = false;
+        es.close();
+      } else if (type === 'warn') {
+        log(message, 'warn');
+      } else if (type === 'job') {
+        log(message, 'info');
+      } else {
+        log(message);
+      }
+    } catch {}
+  };
+
+  es.onerror = () => {
+    log('⚠️  Stream ended or connection lost.', 'warn');
+    btn.innerHTML = '🔍 Start Scraping';
+    btn.disabled = false;
+    es.close();
+    loadJobs();
+  };
+}
+
+async function clearAllJobs() {
+  if (!allJobs.length) { toast('No jobs to clear', 'error'); return; }
+  if (!confirm(`Delete all ${allJobs.length} jobs? This cannot be undone.`)) return;
+  await fetch(`${API}/jobs/clear`, { method: 'DELETE' });
+  allJobs = [];
+  renderJobs(); renderStats(); renderRecent();
+  toast('All jobs cleared');
+}
+
+// ── Cover Letter ─────────────────────────────────────────────────────────────
+async function generateCoverLetter() {
+  const job = {
+    title: document.getElementById('clTitle').value.trim(),
+    company: document.getElementById('clCompany').value.trim(),
+    description: document.getElementById('clDesc').value.trim()
+  };
+  const btn = document.getElementById('clBtn');
+  btn.innerHTML = '<span class="spinner"></span> Generating...';
+  btn.disabled = true;
+  try {
+    const res = await fetch(`${API}/cover-letter`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({job}) });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    document.getElementById('clOutput').textContent = data.cover_letter;
+    document.getElementById('clResult').style.display = 'block';
+    const badge = data.ai_generated
+      ? '<span style="background:rgba(108,99,255,.2);color:var(--accent);border-radius:20px;padding:2px 10px;font-size:12px;font-weight:600">✨ AI generated</span>'
+      : '<span style="background:var(--surface2);color:var(--muted);border-radius:20px;padding:2px 10px;font-size:12px">📝 Template — add API key in Settings for AI</span>';
+    document.querySelector('#clResult > div > div:first-child').innerHTML = `Generated Cover Letter &nbsp;${badge}`;
+    toast(data.ai_generated ? '✨ AI cover letter generated!' : 'Cover letter generated (template mode)');
+  } catch (e) {
+    toast(e.message || 'Upload your resume first', 'error');
+  }
+  btn.innerHTML = '✉️ Generate Cover Letter';
+  btn.disabled = false;
+}
+
+function copyCoverLetter() {
+  const text = document.getElementById('clOutput').textContent;
+  navigator.clipboard.writeText(text).then(() => toast('Copied to clipboard!'));
+}
+
+function populateJobSelect() {
+  const sel = document.getElementById('clJobSelect');
+  if (!sel) return;
+  sel.innerHTML = '<option value="">Select a saved job...</option>' +
+    allJobs.map(j => `<option value="${j.id}">${j.title} @ ${j.company}</option>`).join('');
+  populateTRJobSelect(); // keep tailor resume dropdown in sync too
+}
+
+async function generateFromSaved() {
+  const id = document.getElementById('clJobSelect').value;
+  if (!id) { toast('Select a job first', 'error'); return; }
+  const job = allJobs.find(j => j.id === id);
+  document.getElementById('clTitle').value = job.title || '';
+  document.getElementById('clCompany').value = job.company || '';
+  document.getElementById('clDesc').value = job.description || '';
+  showPage('coverletter');
+  await generateCoverLetter();
+}
+
+function genCLFor(id) {
+  document.getElementById('clJobSelect').value = id;
+  generateFromSaved();
+}
+
+// ── Drag & Drop upload ───────────────────────────────────────────────────────
+const zone = document.getElementById('uploadZone');
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('drag'));
+zone.addEventListener('drop', e => {
+  e.preventDefault();
+  zone.classList.remove('drag');
+  const file = e.dataTransfer.files[0];
+  if (file) {
+    const input = document.getElementById('resumeFile');
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    input.files = dt.files;
+    handleResumeUpload({ target: input });
+  }
+});
+
+// ── Tailor Resume ─────────────────────────────────────────────────────────────
+async function generateTailorResume() {
+  const job = {
+    title:       document.getElementById('trTitle').value.trim(),
+    company:     document.getElementById('trCompany').value.trim(),
+    description: document.getElementById('trDesc').value.trim()
+  };
+  const btn = document.getElementById('trBtn');
+  btn.innerHTML = '<span class="spinner"></span> Tailoring...';
+  btn.disabled = true;
+  try {
+    const res = await fetch(`${API}/tailor-resume`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({job})
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    document.getElementById('trOutput').textContent = data.tailored_resume;
+    document.getElementById('trResult').style.display = 'block';
+    const label = document.getElementById('trResultLabel');
+    label.innerHTML = `Tailored Resume &nbsp;<span style="background:rgba(108,99,255,.2);color:var(--accent);border-radius:20px;padding:2px 10px;font-size:12px;font-weight:600">✨ AI tailored</span>`;
+    toast('✨ Tailored resume generated!');
+  } catch (e) {
+    toast(e.message || 'Upload your resume and configure an API key in Settings first', 'error');
+  }
+  btn.innerHTML = '📝 Tailor My Resume';
+  btn.disabled = false;
+}
+
+function copyTailoredResume() {
+  const text = document.getElementById('trOutput').textContent;
+  navigator.clipboard.writeText(text).then(() => toast('Copied to clipboard!'));
+}
+
+function populateTRJobSelect() {
+  const sel = document.getElementById('trJobSelect');
+  if (!sel) return;
+  sel.innerHTML = '<option value="">Select a saved job...</option>' +
+    allJobs.map(j => `<option value="${j.id}">${j.title} @ ${j.company}</option>`).join('');
+}
+
+async function generateTRFromSaved() {
+  const id = document.getElementById('trJobSelect').value;
+  if (!id) { toast('Select a job first', 'error'); return; }
+  const job = allJobs.find(j => j.id === id);
+  document.getElementById('trTitle').value   = job.title || '';
+  document.getElementById('trCompany').value = job.company || '';
+  document.getElementById('trDesc').value    = job.description || '';
+  await generateTailorResume();
+}
+
+function genTRFor(id) {
+  const job = allJobs.find(j => j.id === id);
+  if (!job) return;
+  document.getElementById('trJobSelect').value = id;
+  document.getElementById('trTitle').value   = job.title || '';
+  document.getElementById('trCompany').value = job.company || '';
+  document.getElementById('trDesc').value    = job.description || '';
+  showPage('tailorresume');
+  generateTailorResume();
+}
+
+// ── Settings ─────────────────────────────────────────────────────────────────
+let currentProvider = '';
+
+function selectProvider(p) {
+  currentProvider = p;
+  document.querySelectorAll('.provider-card').forEach(c => c.style.borderColor = '');
+}
+
+async function loadSettings() {
+  try {
+    const res = await fetch(`${API}/settings`);
+    if (!res.ok) return;
+    const s = await res.json();
+    currentProvider = s.provider || '';
+    if (currentProvider) {
+      const radio = document.querySelector(`input[name=provider][value="${currentProvider}"]`);
+      if (radio) radio.checked = true;
+    }
+    const status = document.getElementById('keyStatus');
+    if (status) {
+      status.textContent = s.key_set
+        ? `✅ Key saved (${s.key_hint}) — ready to generate AI cover letters`
+        : 'No key saved yet — cover letters will use basic template';
+      status.style.color = s.key_set ? 'var(--accent2)' : 'var(--muted)';
+    }
+  } catch {}
+}
+
+async function saveSettings() {
+  const key      = document.getElementById('apiKeyInput').value.trim();
+  const provider = document.querySelector('input[name=provider]:checked')?.value || currentProvider;
+  if (!provider) { toast('Select a provider first', 'error'); return; }
+  if (!key)      { toast('Paste your API key first', 'error'); return; }
+
+  const res  = await fetch(`${API}/settings`, {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ provider, api_key: key })
+  });
+  const data = await res.json();
+  document.getElementById('apiKeyInput').value = '';
+  const status = document.getElementById('keyStatus');
+  status.textContent = `✅ Key saved (${data.key_hint}) — ready to generate AI cover letters`;
+  status.style.color = 'var(--accent2)';
+  toast('Settings saved! AI cover letters are now enabled.');
+}
+
+async function clearKey() {
+  if (!confirm('Remove the saved API key?')) return;
+  await fetch(`${API}/settings`, {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ clear_key: true })
+  });
+  const status = document.getElementById('keyStatus');
+  status.textContent = 'No key saved yet';
+  status.style.color = 'var(--muted)';
+  toast('API key removed');
+}
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+(async () => {
+  try {
+    const res = await fetch(`${API}/resume`);
+    if (res.ok) { resume = await res.json(); renderResumeResult(resume); updateSidebar(resume); }
+  } catch {}
+  await loadJobs();
+  await loadSettings();
+})();
+</script>
+</body>
+</html>
